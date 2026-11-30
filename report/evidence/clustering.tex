@@ -1,0 +1,36 @@
+The training cohort contains 73 of 261 observed named pickup zones, accounting for 97.9\% of all accepted trips. The smallest permitted group contains 3 zones. The selected model used $k=2$ and seed 42. Its mean pairwise seed ARI was 0.691, which shows sensitivity to initialization even at the chosen cluster count.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}rrrrrc@{}}
+\toprule
+$k$ & Mean silhouette & SD & Seed ARI & Min. size & Eligible\\
+\midrule
+2 & 0.682 & 0.052 & 0.691 & 10 & Yes\\
+3 & 0.472 & 0.001 & 0.967 & 10 & Yes\\
+4 & 0.405 & 0.017 & 0.420 & 5 & Yes\\
+5 & 0.326 & 0.008 & 0.678 & 6 & Yes\\
+6 & 0.336 & 0.051 & 0.652 & 1 & No\\
+\bottomrule
+\end{tabular}
+\caption{K-means selection on January--June. Minimum size is the smallest group seen across all three seeds.}
+\label{tab:kmeans}
+\end{table}
+
+For the 73 zones evaluated in July--December, the held-out silhouette was 0.718, ARI was 1.000, and 100.0\% kept the January--June label. The latter two measures capture persistence across periods, while silhouette measures separation within a period.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Cluster & Zones & Weekday peak & Weekend peak & Weekend 00:00--05:59\\
+\midrule
+1 & 63 & 18:00 & 18:00 & 12.4\%\\
+2 & 10 & 23:00 & 01:00 & 48.7\%\\
+\bottomrule
+\end{tabular}
+\caption{Selected cluster centroids. The last column gives weekend mass in the first six hours.}
+\label{tab:cluster-centers}
+\end{table}
+
+Cluster 2 placed 48.7\% of its weekend profile between midnight and 05:59. Cluster 1 placed 12.4\% in the same hours. The centroid plots in Figure~\ref{fig:centroids} show the shape across all hours. The TLC geometry covers 73 modeled zones (Figure~\ref{fig:clusters-map}). The support threshold means the fit represents the higher-volume parts of the network.

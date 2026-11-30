@@ -1,0 +1,18 @@
+The time split uses 29,704,732 training trips and 11,035,763 held-out trips across 261 origins. Supported context keys cover 99.92\% of held-out trips.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Ranking & Hit@5 & Macro Hit@5 & MRR@5\\
+\midrule
+Global popularity & 18.92\% & 6.29\% & 0.095\\
+Pickup zone & 27.89\% & 25.87\% & 0.147\\
+Pickup zone + day type + six-hour block & 29.08\% & 26.90\% & 0.154\\
+\bottomrule
+\end{tabular}
+\caption{Destination ranking on October--December with equal test records for all models.}
+\label{tab:rec}
+\end{table}
+
+The context model reached 29.08\% Hit@5, a 1.19-point increase over the origin-only ranking. Its MRR@5 is 0.154, compared with 0.147 for origin only. Macro Hit@5 weights sparse and busy origins equally and complements the trip-weighted score in Table~\ref{tab:rec}.

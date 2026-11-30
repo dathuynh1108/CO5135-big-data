@@ -1,0 +1,13 @@
+{
+  "k": 2,
+  "seed": 42,
+  "cohort_zones": 73,
+  "holdout_zones": 73,
+  "named_zones_with_pickups": 261,
+  "minimum_cluster_size": 3,
+  "cohort_trips": 40150084,
+  "eligible_trip_share": 0.9790198079067182,
+  "holdout_silhouette": 0.7179842915623506,
+  "holdout_ari": 1.0,
+  "same_assignment_share": 1.0
+}

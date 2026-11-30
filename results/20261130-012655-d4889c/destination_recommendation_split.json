@@ -1,0 +1,6 @@
+{
+  "train_trips": 29704732,
+  "test_trips": 11035763,
+  "test_zones": 261,
+  "context_coverage": 0.9991598224789713
+}

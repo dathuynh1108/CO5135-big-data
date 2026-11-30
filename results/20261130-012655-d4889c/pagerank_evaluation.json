@@ -1,0 +1,16 @@
+{
+  "vertices": 263,
+  "edges": 49543,
+  "trips": 40740495,
+  "missing_named_destination": 269997,
+  "self_edges": 257,
+  "self_trips": 2031589,
+  "dangling_zones": 2,
+  "damping": 0.85,
+  "iterations": 119,
+  "residual_l1": 9.087700210408389e-13,
+  "spearman_vs_inbound": 0.9246300701979058,
+  "top10_overlap_inbound": 10,
+  "top10_overlap_alpha_075": 9,
+  "top10_overlap_alpha_095": 9
+}

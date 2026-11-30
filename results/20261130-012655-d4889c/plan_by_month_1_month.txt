@@ -1,0 +1,81 @@
+== Physical Plan ==
+* HashAggregate (13)
++- Exchange (12)
+   +- * HashAggregate (11)
+      +- * Project (10)
+         +- * BroadcastHashJoin Inner BuildRight (9)
+            :- * Project (4)
+            :  +- * Filter (3)
+            :     +- * ColumnarToRow (2)
+            :        +- Scan parquet  (1)
+            +- BroadcastExchange (8)
+               +- * Project (7)
+                  +- * Filter (6)
+                     +- Scan csv  (5)
+
+
+(1) Scan parquet
+Output [5]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, pickup_dow#1944, month_key#1945]
+Batched: true
+Location: InMemoryFileIndex [hdfs://127.0.0.1:19000/nyc-taxi/2024/20261130-012655-d4889c/curated/by_month]
+PartitionFilters: [isnotnull(month_key#1945), (month_key#1945 >= 1), (month_key#1945 <= 1)]
+PushedFilters: [IsNotNull(pickup_id)]
+ReadSchema: struct<pickup_id:int,duration_s:bigint,pickup_hour:int,pickup_dow:int>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [5]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, pickup_dow#1944, month_key#1945]
+
+(3) Filter [codegen id : 2]
+Input [5]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, pickup_dow#1944, month_key#1945]
+Condition : isnotnull(pickup_id#1937)
+
+(4) Project [codegen id : 2]
+Output [4]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, pickup_dow#1944]
+Input [5]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, pickup_dow#1944, month_key#1945]
+
+(5) Scan csv
+Output [3]: [location_id#0, borough#1, zone#2]
+Batched: false
+Location: InMemoryFileIndex [hdfs://127.0.0.1:19000/nyc-taxi/2024/20261130-012655-d4889c/raw/taxi_zone_lookup.csv]
+PushedFilters: [IsNotNull(location_id)]
+ReadSchema: struct<location_id:int,borough:string,zone:string>
+
+(6) Filter [codegen id : 1]
+Input [3]: [location_id#0, borough#1, zone#2]
+Condition : isnotnull(location_id#0)
+
+(7) Project [codegen id : 1]
+Output [3]: [location_id#0 AS pickup_id#8, trim(borough#1, None) AS borough#9, trim(zone#2, None) AS zone#10]
+Input [3]: [location_id#0, borough#1, zone#2]
+
+(8) BroadcastExchange
+Input [3]: [pickup_id#8, borough#9, zone#10]
+Arguments: HashedRelationBroadcastMode(List(cast(input[0, int, true] as bigint)),false), [plan_id=946]
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [pickup_id#1937]
+Right keys [1]: [pickup_id#8]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [6]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, borough#9, zone#10, CASE WHEN pickup_dow#1944 IN (1,7) THEN Weekend ELSE Weekday END AS _groupingexpression#1968]
+Input [7]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, pickup_dow#1944, pickup_id#8, borough#9, zone#10]
+
+(11) HashAggregate [codegen id : 2]
+Input [6]: [pickup_id#1937, duration_s#1939L, pickup_hour#1943, borough#9, zone#10, _groupingexpression#1968]
+Keys [5]: [pickup_id#1937, borough#9, zone#10, pickup_hour#1943, _groupingexpression#1968]
+Functions [2]: [partial_count(1), partial_sum(duration_s#1939L)]
+Aggregate Attributes [2]: [count#1969L, sum#1970L]
+Results [7]: [pickup_id#1937, borough#9, zone#10, pickup_hour#1943, _groupingexpression#1968, count#1971L, sum#1972L]
+
+(12) Exchange
+Input [7]: [pickup_id#1937, borough#9, zone#10, pickup_hour#1943, _groupingexpression#1968, count#1971L, sum#1972L]
+Arguments: hashpartitioning(pickup_id#1937, borough#9, zone#10, pickup_hour#1943, _groupingexpression#1968, 16), ENSURE_REQUIREMENTS, [plan_id=952]
+
+(13) HashAggregate [codegen id : 3]
+Input [7]: [pickup_id#1937, borough#9, zone#10, pickup_hour#1943, _groupingexpression#1968, count#1971L, sum#1972L]
+Keys [5]: [pickup_id#1937, borough#9, zone#10, pickup_hour#1943, _groupingexpression#1968]
+Functions [2]: [count(1), sum(duration_s#1939L)]
+Aggregate Attributes [2]: [count(1)#1959L, sum(duration_s#1939L)#1960L]
+Results [7]: [pickup_id#1937, borough#9, zone#10, pickup_hour#1943, _groupingexpression#1968 AS day_type#1956, count(1)#1959L AS trips#1957L, sum(duration_s#1939L)#1960L AS duration_seconds#1958L]

@@ -1,0 +1,231 @@
+\documentclass[11pt,a4paper]{report}
+\input{course-report.tex}
+\input{evidence/measurements.tex}
+\CourseReportHeader{Big Data course project}
+\hypersetup{
+  pdftitle={NYC Taxi Trip Analytics with Apache Spark},
+  pdfauthor={Lương Minh Duy, Huỳnh Thành Đạt, Đặng Nguyễn Tấn Tài}
+}
+
+\begin{document}
+\CourseCover{assets/hcmut-logo.png}
+  {BIG DATA COURSE PROJECT REPORT}
+  {Big Data}
+  {NYC Taxi Trip Analytics with Apache Spark}
+  {Team members}
+  {\textbf{Name} & \textbf{Student ID}\\[0.4em]
+   Lương Minh Duy & 2570083\\
+   Huỳnh Thành Đạt & 2570161\\
+   Đặng Nguyễn Tấn Tài & 2570357}
+  {November 2026}
+
+\CourseAbstract{\input{evidence/abstract.tex}}
+
+\CourseOverview{
+Question & Where and when did recorded yellow taxi pickups concentrate in 2024?\\
+Data & Twelve monthly NYC TLC Yellow Taxi Parquet releases and the Taxi Zone Lookup CSV.\\
+Pipeline & HDFS staging, Spark standardization and cleaning, lookup join, and aggregated pickup profiles.\\
+Validation & Reconcile record counts, verify lookup cardinality and file checksums, and compare the complete query outputs.\\
+Benchmark & Fixed resources with one, three, six, and twelve months. Compare flat and month-partitioned HDFS layouts across four measured trials each.\\
+Outputs & Executed notebook, measurement exports, technical report, and Beamer presentation.\\
+}
+
+\CourseContents
+
+\chapter{Problem and data}
+
+\section{Research questions}
+
+The study uses the Yellow Taxi Trip Records for January through December 2024 to answer three questions.
+\begin{enumerate}[leftmargin=*]
+\item Which pickup zones and hours account for the most records, and how do recorded pickup patterns vary across days and months?
+\item How many records are affected by missing or implausible timestamps and pickup zone codes?
+\item On fixed Spark resources, how do query time and shuffle volume change when the data window grows and the Parquet directory layout changes?
+\end{enumerate}
+
+The unit of analysis is a TLC trip record. Pickup counts describe metered yellow taxi activity recorded by the reporting vendors.
+
+\section{Source and study fields}
+
+The NYC Taxi \& Limousine Commission publishes monthly trip files in Parquet and a separate taxi zone lookup in CSV \cite{tlc}. The pickup and drop-off fields describe when the meter is engaged and disengaged according to the data dictionary \cite{dictionary}. The notebook projects each one-month Parquet file to the same schema before combining the rows. The file name establishes the expected pickup month.
+
+\begin{table}[htbp]
+\centering
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Field & Role in the pipeline\\
+\midrule
+Pickup and drop-off timestamps & Check chronology and duration. Derive pickup date, hour, and day of week.\\
+Pickup and drop-off location IDs & Join to named areas. Valid destination IDs support the flow network and destination ranking.\\
+Trip distance and base fare & Profile the quality of optional fields and retain source values for reuse.\\
+Source file month & Check pickup month consistency and define benchmark windows.\\
+\bottomrule
+\end{tabularx}
+\caption{Fields used from the TLC trip record and release metadata.}
+\end{table}
+
+The data manifest records the published URL, file size, and SHA-256 digest for every input. The lookup contains 265 unique IDs. Codes 264 and 265 represent an unknown or outside-city pickup, respectively. The pipeline retains the named zone for Newark Airport under EWR and excludes the two special codes from named-zone analysis. Area names therefore include the TLC's EWR category alongside the five boroughs.
+
+\chapter{Pipeline and evaluation design}
+
+\section{HDFS and Spark execution}
+
+The notebook downloads and fingerprints the sources, writes the unchanged files to HDFS, then uses Spark to classify records, write curated Parquet, join the lookup, and publish a pickup cube. The output cube and both curated layouts are stored on HDFS. The notebook collects aggregate tables for visualization.
+
+\begin{figure}[htbp]
+\centering\small
+\setlength{\fboxsep}{6pt}
+\fbox{\shortstack{NYC TLC\\12 months + lookup}}
+\enspace$\rightarrow$\enspace
+\fbox{\shortstack{HDFS\\raw files}}
+\enspace$\rightarrow$\enspace
+\fbox{\shortstack{Spark\\audit and curate}}
+\enspace$\rightarrow$\enspace
+\fbox{\shortstack{HDFS\\two layouts and cube}}
+\par\medskip
+$\downarrow$\par\smallskip
+\fbox{\shortstack{Notebook exports\\analysis and benchmark evidence}}
+\caption{Batch processing and evidence exports. Spark reads and writes the HDFS datasets.}
+\end{figure}
+
+The storage service uses a local HDFS NameNode and one live DataNode with replication factor one \cite{hadoop}. Spark's local-cluster mode starts two worker services with independent executor JVMs on the same physical machine \cite{standalone}. The single-host topology keeps resource allocation fixed across trials and provides separate executor task metrics. Each rerun gets a new HDFS prefix and results directory.
+
+\section{Cleaning and record reconciliation}
+
+One broadcast lookup join classifies a pickup ID without increasing trip cardinality. Each row receives the first applicable outcome in this order.
+
+\begin{enumerate}[leftmargin=*]
+\item Either timestamp is missing or invalid after casting.
+\item Pickup falls outside the 2024 calendar month named by the source file.
+\item Drop-off is at or before pickup, measured in whole seconds.
+\item Duration exceeds 24 hours.
+\item Pickup ID is missing or invalid after casting.
+\item Pickup ID has no lookup match.
+\item Pickup ID is the TLC special code 264 or 265.
+\item Accept the record.
+\end{enumerate}
+
+Pickup times use timestamp-without-time-zone semantics. The analysis retains the recorded local hour, including the repeated autumn hour. Durations use wall-clock differences. The 24-hour bound is a plausibility rule. Each row contributes to at most one rejection category. Among accepted trips, distance is flagged if missing, nonfinite, or nonpositive, and fare is flagged if missing, nonfinite, or negative.
+
+\section{Pickup metrics}
+
+The cube groups accepted records by month, zone, day of week, and hour. Monthly counts are checked against the cleaning ledger. Yearly zone totals and hourly totals must sum to the same accepted count. A calendar coverage check verifies that each date in 2024 has accepted records.
+
+For a group of dates $D$ and local pickup hour $h$, let $n_{d,h}$ be the number of accepted pickups. Its hourly profile on a typical day is
+\[
+  \bar{n}_{D,h} = \frac{\sum_{d\in D} n_{d,h}}{|D|}.
+\]
+Using calendar dates gives each day the same weight. The weekday profile uses 262 dates and the weekend profile uses 104. Monthly counts are also divided by the number of calendar days for a daily-rate comparison.
+
+\section{Storage layouts and fixed-resource workload}
+
+The month layout stores curated Parquet in directories keyed by the integer month. Each file also carries the month physically. Its flat counterpart copies those exact files into one HDFS directory. Pairwise length and HDFS checksum checks control for file content, sort order, compression, and file size. Thus each layout contains the same rows and the same pre-grouped input files.
+
+Each trial joins the same small pickup lookup and groups trips by named pickup zone, hour, and weekday/weekend category. It returns the trip count and the sum of duration seconds for each group. The month layout filters on the directory partition key. The flat layout filters on the in-file month and can use Parquet statistics. Results are collected, validated against the cleaning ledger, and hashed in a stable order. Identical digests ensure equivalence of the complete integer aggregates across all runs for a given window.
+
+Each window starts in January. Both layouts get one warm-up followed by four measured trials, with alternating layout order. Each window's timings include reader planning, execution and collection. Ingestion, cleaning, layout writes, and downstream analytical experiments lie outside trial time. Spark table caching is disabled for the benchmark workload. The OS page cache is left to normal operation. Adaptive query execution is disabled, with 16 shuffle partitions and an input split target of 16 MiB.
+
+The controlled run (\texttt{\RunId}) used \RunHost, \RunSpark, \RunHadoop, and \RunJava. Spark allocated two cores and 2~GiB of executor heap per JVM, with four concurrent executor task slots in total. Job groups identify Spark stages. Successful task attempts from the completed stage attempt supply filesystem bytes read, shuffle bytes read and written, and bytes spilled to disk \cite{monitoring}. Shuffle reads include local and remote reads. The task byte counters exclude driver-side planning and broadcast traffic. The classification and audit action took \AuditTime~s, and the partitioned Parquet write from the persisted records took \WriteTime~s. Both were timed separately from the query trials.
+
+\chapter{Data quality and pickup patterns}
+
+\section{Cleaning impact}
+\input{evidence/cleaning.tex}
+
+\section{Monthly volume and pickup zones}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{evidence/volume_and_zones.pdf}
+\caption{Accepted trips by month and the ten busiest named pickup zones over the full year.}
+\label{fig:volume}
+\end{figure}
+
+\input{evidence/volume.tex}
+
+\section{Weekday and weekend profiles}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{evidence/temporal_profiles.pdf}
+\caption{Day-normalized hourly pickups by weekday/weekend category and individual day of week.}
+\label{fig:temporal}
+\end{figure}
+
+\input{evidence/temporal.tex}
+
+\clearpage
+\section{Hourly concentration differs by zone}
+\input{evidence/zone_hour.tex}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{evidence/zone_hour_profiles.pdf}
+\caption{Hourly averages for the three busiest pickup zones on a shared scale.}
+\label{fig:zone-hour}
+\end{figure}
+\clearpage
+\input{advanced.tex}
+\clearpage
+\chapter{Query performance}
+
+\section{Measured time, input and shuffle}
+\input{evidence/performance.tex}
+
+\clearpage
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{evidence/benchmark_scaling.pdf}
+\caption{Median query time, executor input and shuffle write by January-start window. Time whiskers span the first to the third quartile across four repetitions.}
+\label{fig:benchmark}
+\end{figure}
+
+\section{Interpretation and limitations}
+
+Month directories enable pruning before the executor scans trip data. The one-month physical plan puts the predicate under \code{PartitionFilters}. The flat plan puts the in-file predicate under \code{PushedFilters}, where Parquet statistics can eliminate row groups. This control represents flat storage with monthly file clustering already present. The full-year workload selects every month, so the partitioned layout cannot remove a month from the scan.
+
+Shuffle cost is driven by the join choice, grouping keys, and task-level partial aggregates. The broadcast lookup avoids a repartitioning join, while the final grouping still exchanges partial aggregates. Directory pruning directly affects files eligible for scanning. Its influence on shuffle can come indirectly through the number and composition of scan tasks.
+
+All queries share one physical host, storage device, and memory hierarchy. The experiment evaluates growth in input size at fixed resources. Cluster speedup, inter-host network performance, HDFS replication overhead, and cold-cache latency require separate experiments. The four repetitions describe within-run variation. The weekday/weekend profiles retain the 2024 holiday calendar, the duration check uses wall-clock time across daylight-saving changes, and trips in excluded categories may be distributed unevenly across periods. The source also covers recorded TLC yellow taxi trips rather than other taxi or for-hire classes.
+
+\section{Conclusion}
+\input{evidence/conclusion.tex}
+
+The use of AI assistance is documented in the accompanying \href{../AI_USE_REPORT.md}{AI use statement}.
+
+\clearpage
+\renewcommand{\bibname}{References}
+\phantomsection
+\addcontentsline{toc}{chapter}{References}
+\begin{thebibliography}{99}
+\bibitem{tlc} New York City Taxi \& Limousine Commission. \emph{TLC Trip Record Data}.
+\url{https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page}.
+
+\bibitem{dictionary} New York City Taxi \& Limousine Commission. \emph{Data Dictionary -- Yellow Taxi Trip Records}. 18 March 2025.
+\url{https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf}.
+
+\bibitem{hadoop} Apache Software Foundation. \emph{Apache Hadoop 3.5.0: Setting up a Single Node Cluster}.
+\href{https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-common/SingleCluster.html}{Apache Hadoop documentation}.
+
+\bibitem{standalone} Apache Software Foundation. \emph{Apache Spark 3.5.8: Spark Standalone Mode}.
+\url{https://spark.apache.org/docs/3.5.8/spark-standalone.html}.
+
+\bibitem{monitoring} Apache Software Foundation. \emph{Apache Spark 3.5.8: Monitoring and Instrumentation}.
+\url{https://spark.apache.org/docs/3.5.8/monitoring.html}.
+
+\bibitem{hochmair} Hartwig H. Hochmair. \emph{Spatiotemporal Pattern Analysis of Taxi Trips in New York City}. Transportation Research Record 2542(1), 2016. \href{https://doi.org/10.3141/2542-06}{doi:10.3141/2542-06}.
+
+\bibitem{momtazpour} Marjan Momtazpour and Naren Ramakrishnan. \emph{Characterizing Taxi Flows in New York City}. Urban Computing, 2015. \href{https://people.cs.vt.edu/~naren/papers/taxicabs-urbcomp15.pdf}{Author's copy}.
+
+\bibitem{sparkml} Apache Software Foundation. \emph{Apache Spark 3.5.8: Clustering}. \href{https://spark.apache.org/docs/3.5.8/ml-clustering.html}{Spark MLlib guide}.
+
+\bibitem{silhouette} Apache Software Foundation. \emph{PySpark ClusteringEvaluator}. \href{https://spark.apache.org/docs/3.5.8/api/python/reference/api/pyspark.ml.evaluation.ClusteringEvaluator.html}{API documentation}.
+
+\bibitem{datar} Mayur Datar, Nicole Immorlica, Piotr Indyk and Vahab S. Mirrokni. \emph{Locality-Sensitive Hashing Scheme Based on p-Stable Distributions}. Symposium on Computational Geometry, 2004. \href{https://doi.org/10.1145/997817.997857}{doi:10.1145/997817.997857}.
+
+\bibitem{sparkfeatures} Apache Software Foundation. \emph{Apache Spark 3.5.8: Bucketed Random Projection}. \href{https://spark.apache.org/docs/3.5.8/ml-features.html#bucketed-random-projection-for-euclidean-distance}{Spark MLlib guide}.
+
+\bibitem{pagerank} Lawrence Page, Sergey Brin, Rajeev Motwani and Terry Winograd. \emph{The PageRank Citation Ranking: Bringing Order to the Web}. Stanford technical report, 1999. \href{https://cs.brown.edu/courses/csci2531/papers/pagerank.pdf}{Technical report}.
+
+\end{thebibliography}
+\end{document}

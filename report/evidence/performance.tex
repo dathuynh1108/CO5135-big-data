@@ -1,0 +1,25 @@
+Each layout stored 47 identical data files totaling 266.47~MiB. The four windows covered 2,951,855, 9,515,545, 20,249,413, and 41,010,492 accepted records. Query outputs contained between 9,163 and 11,927 groups. The complete result digest agreed across every layout and repetition within each window.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}rlrrrrr@{}}
+\toprule
+Months & Layout & Median (s) & Q1--Q3 (s) & Input & Shuffle read & Shuffle write\\
+\midrule
+1 & By month & 0.286 & 0.280--0.307 & 7.65 & 1.143 & 1.143\\
+1 & Flat & 0.465 & 0.452--0.489 & 7.74 & 0.901 & 0.901\\
+3 & By month & 0.628 & 0.624--0.631 & 24.62 & 2.063 & 2.063\\
+3 & Flat & 0.683 & 0.676--0.690 & 24.71 & 2.303 & 2.303\\
+6 & By month & 1.027 & 1.022--1.035 & 52.39 & 4.864 & 4.864\\
+6 & Flat & 1.026 & 1.003--1.044 & 52.49 & 5.408 & 5.408\\
+12 & By month & 1.869 & 1.854--2.018 & 106.14 & 10.289 & 10.289\\
+12 & Flat & 1.874 & 1.865--1.882 & 106.25 & 10.289 & 10.289\\
+\bottomrule
+\end{tabular}
+\caption{Fixed-resource benchmark. The three byte columns report medians in MiB over four measured trials.}
+\label{tab:perf}
+\end{table}
+
+For one month, the directory predicate made 4 files eligible, compared with 47 in the flat directory before Parquet filtering. It reduced median executor input by 1.2\% and the median time was 38.5\% lower. For three and six months, median time was 8.1\% lower and 0.1\% higher, respectively. At twelve months, both layouts selected all files and median time was 0.3\% lower for the directory layout. The full-year interquartile ranges overlap. The full-year median shuffle write was 10.289~MiB for the flat layout and 10.289~MiB for the directory layout. Recorded disk spill was zero in every measured trial.
+
+From one to twelve months, the accepted row count grew 13.9 times. Median query time grew 4.0 times for the flat layout and 6.5 times for month directories. The one-month workload had a median of 21 successful tasks with month directories and 46 with flat storage. The executor input remained close because the flat files already support pushdown by month. For one month, median shuffle write was 1.143~MiB for month directories and 0.901~MiB for flat storage. The corresponding six-month values were 4.864 and 5.408~MiB. These differences are consistent with scan tasks emitting different numbers of partial groups.

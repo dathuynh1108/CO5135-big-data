@@ -1,0 +1,80 @@
+== Physical Plan ==
+* HashAggregate (13)
++- Exchange (12)
+   +- * HashAggregate (11)
+      +- * Project (10)
+         +- * BroadcastHashJoin Inner BuildRight (9)
+            :- * Project (4)
+            :  +- * Filter (3)
+            :     +- * ColumnarToRow (2)
+            :        +- Scan parquet  (1)
+            +- BroadcastExchange (8)
+               +- * Project (7)
+                  +- * Filter (6)
+                     +- Scan csv  (5)
+
+
+(1) Scan parquet
+Output [5]: [pickup_month#1897, pickup_id#1898, duration_s#1900L, pickup_hour#1904, pickup_dow#1905]
+Batched: true
+Location: InMemoryFileIndex [hdfs://127.0.0.1:19000/nyc-taxi/2024/20261130-012655-d4889c/curated/flat]
+PushedFilters: [IsNotNull(pickup_month), GreaterThanOrEqual(pickup_month,1), LessThanOrEqual(pickup_month,1), IsNotNull(pickup_id)]
+ReadSchema: struct<pickup_month:int,pickup_id:int,duration_s:bigint,pickup_hour:int,pickup_dow:int>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [5]: [pickup_month#1897, pickup_id#1898, duration_s#1900L, pickup_hour#1904, pickup_dow#1905]
+
+(3) Filter [codegen id : 2]
+Input [5]: [pickup_month#1897, pickup_id#1898, duration_s#1900L, pickup_hour#1904, pickup_dow#1905]
+Condition : (((isnotnull(pickup_month#1897) AND (pickup_month#1897 >= 1)) AND (pickup_month#1897 <= 1)) AND isnotnull(pickup_id#1898))
+
+(4) Project [codegen id : 2]
+Output [4]: [pickup_id#1898, duration_s#1900L, pickup_hour#1904, pickup_dow#1905]
+Input [5]: [pickup_month#1897, pickup_id#1898, duration_s#1900L, pickup_hour#1904, pickup_dow#1905]
+
+(5) Scan csv
+Output [3]: [location_id#0, borough#1, zone#2]
+Batched: false
+Location: InMemoryFileIndex [hdfs://127.0.0.1:19000/nyc-taxi/2024/20261130-012655-d4889c/raw/taxi_zone_lookup.csv]
+PushedFilters: [IsNotNull(location_id)]
+ReadSchema: struct<location_id:int,borough:string,zone:string>
+
+(6) Filter [codegen id : 1]
+Input [3]: [location_id#0, borough#1, zone#2]
+Condition : isnotnull(location_id#0)
+
+(7) Project [codegen id : 1]
+Output [3]: [location_id#0 AS pickup_id#8, trim(borough#1, None) AS borough#9, trim(zone#2, None) AS zone#10]
+Input [3]: [location_id#0, borough#1, zone#2]
+
+(8) BroadcastExchange
+Input [3]: [pickup_id#8, borough#9, zone#10]
+Arguments: HashedRelationBroadcastMode(List(cast(input[0, int, true] as bigint)),false), [plan_id=855]
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [pickup_id#1898]
+Right keys [1]: [pickup_id#8]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [6]: [pickup_id#1898, duration_s#1900L, pickup_hour#1904, borough#9, zone#10, CASE WHEN pickup_dow#1905 IN (1,7) THEN Weekend ELSE Weekday END AS _groupingexpression#1927]
+Input [7]: [pickup_id#1898, duration_s#1900L, pickup_hour#1904, pickup_dow#1905, pickup_id#8, borough#9, zone#10]
+
+(11) HashAggregate [codegen id : 2]
+Input [6]: [pickup_id#1898, duration_s#1900L, pickup_hour#1904, borough#9, zone#10, _groupingexpression#1927]
+Keys [5]: [pickup_id#1898, borough#9, zone#10, pickup_hour#1904, _groupingexpression#1927]
+Functions [2]: [partial_count(1), partial_sum(duration_s#1900L)]
+Aggregate Attributes [2]: [count#1928L, sum#1929L]
+Results [7]: [pickup_id#1898, borough#9, zone#10, pickup_hour#1904, _groupingexpression#1927, count#1930L, sum#1931L]
+
+(12) Exchange
+Input [7]: [pickup_id#1898, borough#9, zone#10, pickup_hour#1904, _groupingexpression#1927, count#1930L, sum#1931L]
+Arguments: hashpartitioning(pickup_id#1898, borough#9, zone#10, pickup_hour#1904, _groupingexpression#1927, 16), ENSURE_REQUIREMENTS, [plan_id=861]
+
+(13) HashAggregate [codegen id : 3]
+Input [7]: [pickup_id#1898, borough#9, zone#10, pickup_hour#1904, _groupingexpression#1927, count#1930L, sum#1931L]
+Keys [5]: [pickup_id#1898, borough#9, zone#10, pickup_hour#1904, _groupingexpression#1927]
+Functions [2]: [count(1), sum(duration_s#1900L)]
+Aggregate Attributes [2]: [count(1)#1918L, sum(duration_s#1900L)#1919L]
+Results [7]: [pickup_id#1898, borough#9, zone#10, pickup_hour#1904, _groupingexpression#1927 AS day_type#1915, count(1)#1918L AS trips#1916L, sum(duration_s#1900L)#1919L AS duration_seconds#1917L]

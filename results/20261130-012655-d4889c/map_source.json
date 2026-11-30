@@ -1,0 +1,7 @@
+{
+  "url": "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zones.zip",
+  "bytes": 1022574,
+  "sha256": "f6d711917bb4340f8f644d5366c51665489eb2d426dd1a4a55677721ae5adf17",
+  "covered_cluster_zones": 73,
+  "clusters_without_geometry": []
+}

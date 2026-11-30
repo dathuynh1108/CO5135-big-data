@@ -1,0 +1,19 @@
+The citywide maximum aggregates zones with different profiles. Table~\ref{tab:zone-peaks} reports the calendar-adjusted peak hour separately for weekdays and weekends within the three leading zones. The joint CSV gives the actual day-of-week and hour counts for every zone and reconciles exactly with both annual zone totals and the citywide hourly grid.
+JFK Airport peaks at 16:00 on weekdays and 16:00 on weekends. Upper East Side South peaks at 18:00 on weekdays and 15:00 on weekends. Midtown Center peaks at 18:00 on weekdays and 17:00 on weekends.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Weekday} & \multicolumn{2}{c}{Weekend}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Pickup zone & Peak hour & Pickups/day & Peak hour & Pickups/day\\
+\midrule
+JFK Airport & 16:00 & 414 & 16:00 & 417\\
+Upper East Side South & 18:00 & 444 & 15:00 & 330\\
+Midtown Center & 18:00 & 529 & 17:00 & 314\\
+\bottomrule
+\end{tabular}
+\caption{Day-normalized peak hour and mean pickups in that hour for the three busiest zones.}
+\label{tab:zone-peaks}
+\end{table}

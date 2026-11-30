@@ -1,0 +1,23 @@
+The graph covers 40,740,495 trips, 263 named vertices, and 49,543 positive directed edges. A total of 269,997 accepted pickup records lack a named drop-off for this graph. There are 2,031,589 intra-zone trips and 2 vertices with no outgoing edges. Iteration converged in 119 updates. The final PageRank vector sums to one.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}rlrr@{}}
+\toprule
+PageRank rank & Zone & PageRank & Inbound rank\\
+\midrule
+1 & Upper East Side North & 0.02652 & 1\\
+2 & Upper East Side South & 0.02493 & 2\\
+3 & Midtown Center & 0.02239 & 3\\
+4 & Murray Hill & 0.01918 & 5\\
+5 & Times Sq/Theatre District & 0.01906 & 4\\
+6 & Midtown East & 0.01832 & 6\\
+7 & Upper West Side South & 0.01792 & 8\\
+8 & Lincoln Square East & 0.01763 & 7\\
+\bottomrule
+\end{tabular}
+\caption{Leading PageRank zones and their rank by inbound trip volume.}
+\label{tab:pagerank}
+\end{table}
+
+The rank correlation with inbound volume is $\rho=0.925$, and the top ten share 10 zones. For example, Murray Hill ranks 4 by PageRank and 5 by inbound trip volume. The top ten at $\alpha=0.85$ share 9 zones with $\alpha=0.75$ and 9 with $\alpha=0.95$. The same top-ten membership indicates that inbound trip counts explain most of the ranking at the top. The network structure mainly changes the order within this group.

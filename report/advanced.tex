@@ -1,0 +1,78 @@
+\chapter{Zone profiles and trip flows}
+
+\section{Related work and research extension}
+
+Hochmair \cite{hochmair} compared weekday and weekend taxi activity by district and examined the contribution of airports to trip generation. Momtazpour and Ramakrishnan \cite{momtazpour} used daily pickup and drop-off profiles to characterize locations in Manhattan. These studies motivate two separate analyses of the 2024 data. The first asks whether zones exhibit repeatable hourly pickup shapes and whether approximate search can retrieve similar zones. The second uses directed trip counts to study which destinations occupy central positions and how pickup context helps rank likely destinations.
+
+\section{Pickup-profile representation and clustering}
+
+For zone $z$, day type $g$ and hour $h$, let $n_{z,g,h}$ be the number of pickups in the relevant half-year. The feature is
+\[
+ x_{z,g,h} = 100\frac{n_{z,g,h}}{\sum_{j=0}^{23} n_{z,g,j}}.
+\]
+Concatenating the weekday and weekend profiles yields 48 entries. Each half of the vector sums to 100. This gives the two day types equal influence and removes the scale of the zone's trip count. Zero-count hours contribute zero to a profile.
+
+The January--June cohort requires at least 10,000 pickups in total and 500 pickups in each day type. This limits the effect of small denominators and defines the cohort using only the fitting period. Spark MLlib K-means minimizes the sum of squared distances from profiles to their assigned centroids \cite{sparkml}. The experiment evaluates $k=2,\ldots,6$ with seeds 42, 43, and 44. It selects the highest mean training silhouette among candidates whose smallest cluster contains at least $\max(3,\lceil 0.02n\rceil)$ zones for every seed. Among the three fits at the selected $k$, the fit with the largest training silhouette provides the retained centroids.
+
+Silhouette compares the within-cluster distance of a zone with its distance to the nearest other cluster. The Spark evaluator uses squared Euclidean distances \cite{silhouette}. Adjusted Rand index (ARI) measures agreement between two partitions of the same zones, with agreement by chance centered near zero. Seed stability uses pairwise ARI across the three fits for each $k$. Temporal stability assigns July--December profiles to the \emph{fixed} January--June centroids and reports test silhouette, ARI and the same-label proportion.
+
+\input{evidence/clustering.tex}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{evidence/cluster_centroids.pdf}
+\caption{January--June centroids. Each line sums to 100 percent within its day type.}
+\label{fig:centroids}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.65\linewidth]{evidence/cluster_map.pdf}
+\caption{Taxi zones colored by January--June temporal cluster. Geography is used to display assignments. The fitting features contain hourly pickup shares only.}
+\label{fig:clusters-map}
+\end{figure}
+
+\section{Approximate similarity search with LSH}
+
+Locality-sensitive hashing increases the chance that nearby points share a hash bucket \cite{datar}. Spark's bucketed random projection projects each 48-dimensional profile onto a random direction and assigns the scalar projection to a bucket of width $w$ \cite{sparkfeatures}. The union of collisions across tables forms the candidate set. The experiment reranks only candidates by their exact Euclidean distance and compares each zone's returned top five against the exhaustive list, using the location ID to break ties.
+
+\[
+ \mathrm{Recall@5}=\frac{1}{5n}\sum_{z=1}^{n} |A_z\cap E_z|,
+ \qquad
+ \mathrm{Candidate\ share}=\frac{\left|\{\text{distinct candidate pairs}\}\right|}
+                                     {n(n-1)/2}.
+\]
+Here $A_z$ and $E_z$ are the approximate and exhaustive lists. Lists with fewer than five items count the missing items as misses. Candidate share measures the fraction of exact distance evaluations an implementation would need after hashing and excluding self-pairs. The evaluation computes all distances once to establish ground truth for this small catalog.
+
+\input{evidence/lsh.tex}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.68\linewidth]{evidence/lsh_tradeoff.pdf}
+\caption{Trade-off between candidate pairs and top-five retrieval quality for three bucket widths and two table counts.}
+\label{fig:lsh}
+\end{figure}
+
+\section{Weighted PageRank on the origin--destination network}
+
+Spark groups accepted trips with named drop-off locations by origin, destination, time context and year segment. Summing over the last two dimensions yields a directed edge weight $w_{ij}$ from pickup zone $i$ to drop-off zone $j$. The graph includes intra-zone trips. Let $P_{ij}=w_{ij}/\sum_j w_{ij}$ for vertices with outgoing trips and take an all-zero row for dangling vertices. A local sparse matrix represents this aggregated graph.
+
+With damping $\alpha=0.85$, the PageRank update \cite{pagerank} is
+\[
+ r^{(t+1)}
+   = \frac{1-\alpha}{n}\mathbf{1}
+     +\alpha\left(P^\top r^{(t)} +\frac{\sum_{i\in D}r_i^{(t)}}{n}\mathbf 1\right),
+\]
+where $D$ contains the dangling vertices. The iteration starts with uniform scores and stops when the $L_1$ change is below $10^{-12}$. The experiment verifies that each non-dangling row of $P$ sums to one and that the resulting scores sum to one. Inbound weighted degree is the popularity baseline. Spearman correlation and top-ten overlap quantify similarity. Repeating at $\alpha=0.75$ and $0.95$ checks sensitivity of the top ten.
+
+\input{evidence/pagerank.tex}
+
+\section{Held-out destination ranking}
+
+The destination experiment predicts five likely drop-off zones for an observed pickup context. All frequencies use January--September and scores use October--December. The global baseline ranks destinations by all training trips. The pickup-zone baseline ranks by trips from the origin, filling missing places with global results. The context model additionally conditions on weekday or weekend and the pickup hour in one of four six-hour blocks. A context with fewer than 100 training trips falls back to the pickup-zone ranking. Ties use the destination ID.
+
+For each held-out trip let $r_i$ be the rank of its observed destination in the top five, with $r_i=\infty$ when absent. Hit@5 is the mean of $\mathbb{1}[r_i\leq5]$. MRR@5 is the mean of $1/r_i$. Macro Hit@5 first computes the hit rate within each observed origin and then averages origins equally. The notebook evaluates these statistics with grouped trip counts, preserving the exact trip-level denominators.
+
+\input{evidence/recommendation.tex}
+
+For planning, the zone profiles describe when observed pickups concentrate, and PageRank summarizes how zones connect through recorded trips. Destination ranking provides a historical frequency baseline. Passenger preferences, taxi availability, waiting time and unmet demand would require additional observations.

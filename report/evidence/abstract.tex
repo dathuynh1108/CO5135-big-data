@@ -1,0 +1,5 @@
+This project processes 41,169,720 records from all twelve 2024 NYC Yellow Taxi releases using Apache Spark and HDFS. Rules for timestamp plausibility and named pickup zones retain 41,010,492 records (99.61\%). JFK Airport recorded the most pickups. The weekday profile peaks at 18:00 and the weekend profile at 18:00 after normalizing by the number of calendar days.
+
+A fixed-resource benchmark compares flat Parquet storage with month directories using the same physical files. Across one-, three-, six-, and twelve-month windows, the layouts produce identical query results. For the one-month window, median executor input changes from 7.74 to 7.65~MiB and median query time from 0.465 to 0.286~s. The twelve-month window reads all month partitions and has median query times of 1.874 and 1.869~s, respectively.
+
+The extended analyses fit temporal profiles for 73 zones, test LSH against exhaustive neighbors, and compare weighted PageRank with inbound volume. The destination ranking uses a chronological test of 11,035,763 trips.

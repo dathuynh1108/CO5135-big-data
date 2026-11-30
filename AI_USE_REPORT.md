@@ -1,0 +1,3 @@
+# AI use statement
+
+The team roster, topic, data scope, original research questions, and proposal slide style came from the supplied project proposal. The follow-up identified LaTeX Beamer and additional Big Data course techniques as priorities. Codex wrote the HDFS setup, the PySpark notebook, the English report and the Beamer slides. Codex executed and checked the local experiment, including the pickup audit, benchmark, clustering, LSH, PageRank and chronological destination-ranking evaluation. The report layout was adapted from the existing CO5085 and CO5177 coursework reports. The tables and figures report the outputs of the recorded run.

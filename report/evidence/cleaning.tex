@@ -1,0 +1,27 @@
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+First applicable outcome & Records & Share of input\\
+\midrule
+Missing or invalid timestamp & 0 & 0.00\%\\
+Pickup outside source month & 420 & 0.00\%\\
+Nonpositive duration & 13,510 & 0.03\%\\
+Duration over 24 hours & 230 & 0.00\%\\
+Missing or invalid pickup ID & 0 & 0.00\%\\
+Unmatched pickup ID & 0 & 0.00\%\\
+TLC special pickup code 264 or 265 & 145,068 & 0.35\%\\
+\midrule
+Excluded & 159,228 & 0.39\%\\
+Accepted & 41,010,492 & 99.61\%\\
+\bottomrule
+\end{tabular}
+\caption{Exclusive cleaning outcomes across 41,169,720 input records. Values are rounded to two decimal places.}
+\label{tab:cleaning}
+\end{table}
+
+The trip Parquet files and lookup totaled 660.91~MiB. The largest exclusion category was \emph{tlc special pickup code 264 or 265}, which accounted for 91.11\% of exclusions. Among accepted trips, 744,236 (1.81\%) had an unusable distance and 728,439 (1.78\%) had an unusable fare. The optional field counts can overlap.
+
+Of the special-code exclusions, 121,388 used code 264 (unknown) and 23,680 used code 265 (outside NYC). Monthly exclusion rates ranged from 0.35\% in October to 0.43\% in January. The policy is therefore traceable by month as well as by rule.
+
+The observed files yielded zero rows in the missing timestamp, missing pickup ID and unmatched pickup ID categories. A separate Spark fixture ran 12 cases through the same implementation. It exercised invalid and missing timestamps, month mismatch, zero and negative duration, overly long trips, both special zone IDs, missing or unmatched IDs, and valid rows. All expected classifications passed.

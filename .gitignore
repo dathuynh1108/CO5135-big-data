@@ -1,0 +1,6 @@
+.runtime/
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+/nyc-taxi-spark.zip
+/results/*/spark-events.jsonl.gz

@@ -1,0 +1,366 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{fontspec}
+\usepackage{booktabs,tabularx,amsmath}
+\graphicspath{{../report/evidence/}}
+\title{NYC Taxi Trip Analytics with Apache Spark}
+\hypersetup{
+  colorlinks=true,urlcolor=teal,
+  pdftitle={NYC Taxi Trip Analytics with Apache Spark},
+  pdfauthor={Lương Minh Duy, Huỳnh Thành Đạt, Đặng Nguyễn Tấn Tài}
+}
+
+\definecolor{taxinavy}{HTML}{102C54}
+\definecolor{taxiteal}{HTML}{007F80}
+\definecolor{taxilight}{HTML}{F1F2F5}
+\definecolor{taxiheader}{HTML}{F3F4F6}
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{structure}{fg=taxinavy}
+\setbeamercolor{frametitle}{fg=taxinavy,bg=taxiheader}
+\setbeamercolor{title}{fg=white,bg=taxinavy}
+\setbeamercolor{block title}{fg=white,bg=taxinavy}
+\setbeamercolor{block body}{fg=black,bg=taxilight}
+\setbeamercolor{itemize item}{fg=taxiteal}
+\setbeamercolor{page number in head/foot}{fg=taxinavy}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{block title}{size=\large,series=\bfseries}
+\setbeamerfont{page number in head/foot}{size=\scriptsize}
+\setbeamersize{text margin left=5.5mm,text margin right=5.5mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{itemize item}{\raisebox{0.12em}{\small$\bullet$}}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.6ex,dp=1.3ex,leftskip=3mm]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}%
+}
+\setbeamertemplate{footline}{%
+  \hbox to \paperwidth{\hfill\usebeamercolor[fg]{page number in head/foot}%
+  \usebeamerfont{page number in head/foot}\insertframenumber\kern3.4mm}%
+  \vskip0.8mm
+}
+\newcommand{\heading}[1]{\textcolor{taxinavy}{\textbf{#1}}}
+\newcommand{\figureline}[2]{\includegraphics[width=\linewidth,height=#1\paperheight,keepaspectratio]{#2}}
+\input{evidence.tex}
+
+\begin{document}
+
+\begin{frame}[plain,t]
+\vspace{5.2mm}
+\begin{beamerboxesrounded}[upper=title,lower=title,shadow=false]{}
+  \centering\vspace{2.3mm}
+  {\LARGE\bfseries NYC Taxi Trip Analytics\\with Apache Spark\par}
+  \vspace{1.5mm}
+  {\large Big Data Course Project\par}
+  \vspace{4.0mm}
+\end{beamerboxesrounded}
+\vspace{6.0mm}
+\begin{center}
+  {\large\heading{Team members}}\par\vspace{2mm}
+  \renewcommand{\arraystretch}{1.20}
+  \begin{tabular*}{.49\linewidth}{@{}l@{\extracolsep{\fill}}r@{}}
+  \textbf{Name} & \textbf{Student ID}\\
+  \midrule
+  Lương Minh Duy & 2570083\\
+  Huỳnh Thành Đạt & 2570161\\
+  Đặng Nguyễn Tấn Tài & 2570357
+  \end{tabular*}\par\vspace{4.6mm}
+  {\small\textcolor{taxinavy}{30 November 2026}}
+\end{center}
+\end{frame}
+
+\begin{frame}[t]{Topic and research questions}
+\vspace{3.8mm}
+\begin{block}{NYC Taxi Trip Analytics with Apache Spark}
+Analyze recorded yellow taxi pickups and origin--destination flows using a distributed batch pipeline.
+\end{block}
+\vspace{4.0mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\heading{Questions from the proposal}
+\begin{itemize}
+\item Where and when do pickups concentrate?
+\item How many records do the cleaning rules affect?
+\item How does the same Spark SQL workload scale on fixed hardware?
+\end{itemize}
+\column{.47\textwidth}
+\heading{Additional experiments}
+\begin{itemize}
+\item Cluster zones by hourly pickup shape and test similar-zone retrieval with LSH.
+\item Use weighted PageRank to rank the flow network.
+\item Evaluate destination suggestions on unseen months.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Data sources and pipeline}
+\vspace{4mm}
+\heading{NYC Taxi \& Limousine Commission (TLC)}
+\vspace{3mm}
+
+\small
+\begin{tabularx}{\linewidth}{@{}p{.27\linewidth}X p{.27\linewidth}@{}}
+\toprule
+\textbf{Source} & \textbf{Data used} & \textbf{Unit}\\
+\midrule
+2024 Yellow Taxi files & Meter timestamps, pickup and drop-off IDs, distance and fare & 12 monthly Parquet files\\
+Taxi zone lookup & Zone ID, name and borough & 265 lookup rows\\
+Taxi zone boundaries & Geometry joined by zone ID for display & TLC shapefile\\
+\bottomrule
+\end{tabularx}
+\normalsize
+\vspace{4.3mm}
+\begin{block}{HDFS and Spark workflow}
+Upload source files to HDFS. Standardize and audit rows in Spark. Write matched Parquet layouts, a pickup cube and aggregate evidence for the experiments.
+\end{block}
+\vspace{1.2mm}
+{\scriptsize Sources \href{https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page}{TLC files, zone lookup and boundaries}
+\quad\href{https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf}{Yellow Taxi data dictionary}}
+\end{frame}
+
+\begin{frame}[t]{Cleaning rules and observed impact}
+\vspace{2.6mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\heading{First applicable rule}
+\begin{itemize}
+\item Reject missing timestamps and pickups outside the source month.
+\item Reject nonpositive durations and durations above 24 hours.
+\item Reject missing or unmatched pickup IDs and TLC special codes 264 and 265.
+\end{itemize}
+\heading{Rule checks}\\
+\small \FixtureCount\ synthetic cases passed, including unobserved rejection categories.
+\column{.48\textwidth}
+\heading{Applied to \InputTrips\ records}
+\vspace{1.8mm}
+
+\small
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}r@{}}
+\toprule
+Outcome & Rows\\
+\midrule
+\CleaningRows
+\midrule
+\textbf{Accepted} & \textbf{\AcceptedTrips}\\
+\bottomrule
+\end{tabular*}
+\end{columns}
+\vspace{1.3mm}
+\begin{block}{Reconciliation}
+The pickup cube reproduces the accepted count for each of the 12 months.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Pickup volume by month and zone}
+\vspace{2.6mm}
+\begin{center}\figureline{.52}{volume_and_zones.pdf}\end{center}
+\vspace{-1.5mm}
+\begin{block}{Where pickups concentrate}
+JFK Airport recorded \TopZoneTrips\ pickups. Manhattan accounted for \ManhattanShare\ of accepted pickups. \PeakMonth\ had the most pickups and \LowMonth\ had the fewest.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Pickup patterns by day, hour and zone}
+\vspace{2.4mm}
+\begin{center}\figureline{.50}{temporal_profiles.pdf}\end{center}
+\vspace{-1mm}
+\begin{block}{Calendar-adjusted hourly averages}
+Both day types peak at 18:00. At 02:00, weekend days average \WeekendTwo\ pickups and weekdays average \WeekdayTwo. The busiest individual cell is \WeeklyPeak.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Hourly profiles of the three busiest zones}
+\vspace{2.7mm}
+\begin{center}\figureline{.50}{zone_hour_profiles.pdf}\end{center}
+\vspace{-1.5mm}
+\begin{block}{Zone-specific peaks}
+\ZonePeaksSentence\ A shared vertical scale preserves absolute pickup volume across zones.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Clustering hourly pickup profiles}
+\vspace{3.6mm}
+\begin{columns}[T,onlytextwidth]
+\column{.50\textwidth}
+\heading{48 values for each zone}
+\begin{itemize}
+\item Concatenate 24 weekday and 24 weekend pickup shares.
+\item Fit on Jan--Jun. Require 10,000 trips and at least 500 in each day type.
+\item Test $k=2$--$6$ across three seeds. Select by mean training silhouette and minimum group size.
+\end{itemize}
+\column{.44\textwidth}
+\heading{Candidate evaluation}
+\vspace{1.6mm}
+
+\scriptsize
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$k$ & Silhouette & Seed ARI & Min.\ size\\
+\midrule
+\ClusterRows
+\bottomrule
+\end{tabular}
+\par\vspace{1.2mm}
+Selected $k=\ClusterK$ among candidates that met the size rule.
+\end{columns}
+\vspace{2.1mm}
+\begin{block}{Temporal validation}
+On Jul--Dec, fixed centroids gave silhouette \HoldoutSil, ARI \HoldoutARI, and \SameClusters\ of zones retained the same label.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Cluster shapes and their locations}
+\vspace{2.1mm}
+\begin{columns}[T,onlytextwidth]
+  \column{.61\textwidth}\centering
+  \heading{Hourly shares in the fitted centroids}\par\vspace{3mm}
+  \figureline{.40}{cluster_centroids.pdf}
+  \column{.36\textwidth}\centering
+  \heading{Taxi zone assignments}\par\vspace{2mm}
+  \figureline{.51}{cluster_map.pdf}
+\end{columns}
+\vspace{1.3mm}
+\begin{block}{Modeling cohort}
+The fit used \CohortZones\ zones covering \CohortTrips\ of accepted trips. \ClusterSignature
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{LSH for retrieving similar pickup zones}
+\vspace{2.7mm}
+\begin{columns}[T,onlytextwidth]
+\column{.55\textwidth}
+\figureline{.61}{lsh_tradeoff.pdf}
+\column{.41\textwidth}
+\heading{Approximate vs.\ exhaustive search}
+\begin{itemize}
+\item Random projections generate candidate pairs that share a bucket.
+\item Rerank each candidate list by Euclidean distance.
+\item Compare the top five with exact neighbors for every modeled zone.
+\end{itemize}
+\end{columns}
+\vspace{.8mm}
+\begin{block}{Measured trade-off}
+\LshSentence\ The catalog contains \CohortZones\ zones. Candidate share quantifies pruning.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Weighted PageRank of taxi zones}
+\vspace{3.7mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\heading{Directed origin--destination graph}
+\begin{itemize}
+\item \GraphVertices\ zones, \GraphEdges\ distinct directed links and \GraphTrips\ trips.
+\item Edge weights count trips. Each origin's outgoing weights become transition probabilities.
+\item Uniform teleportation, $\alpha=0.85$. Converged in \PageIterations\ iterations.
+\end{itemize}
+\column{.48\textwidth}
+\heading{PageRank and inbound volume}
+\vspace{2mm}
+
+\small
+\begin{tabularx}{\linewidth}{@{}r>{\raggedright\arraybackslash}Xr@{}}
+\toprule
+PR & Zone & Inbound\\
+\midrule
+\PageRankRows
+\bottomrule
+\end{tabularx}
+\end{columns}
+\vspace{2.7mm}
+\begin{block}{Comparison with a popularity baseline}
+Spearman $\rho=\PageSpearman$. The rankings share \PageOverlap\ of the ten highest-ranked zones.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Held-out destination ranking}
+\vspace{3.5mm}
+\heading{Training Jan--Sep, testing Oct--Dec on \DestinationTest\ trips}
+\vspace{2mm}
+
+\small
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+Model & Hit@5 & Macro Hit@5 & MRR@5\\
+\midrule
+\DestinationRows
+\bottomrule
+\end{tabular*}
+\normalsize
+\vspace{3.0mm}
+
+The context model uses pickup zone, weekday/weekend and six-hour block. A context with fewer than 100 training trips uses origin popularity, with global popularity as the final fallback.
+\vspace{2.5mm}
+\begin{block}{Held-out result}
+\DestinationSentence\ Each score uses the destination observed in the trip record.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Fixed-resource Spark benchmark}
+\vspace{4.1mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\heading{Matched Parquet storage}
+\begin{itemize}
+\item Flat directory with an in-file month filter.
+\item Month directories with partition pruning.
+\item Identical Parquet files, verified by HDFS checksums.
+\end{itemize}
+\column{.48\textwidth}
+\heading{Identical SQL workload}
+\begin{itemize}
+\item Join the zone lookup and aggregate by zone, hour and day type.
+\item Test 1, 3, 6 and 12 months starting in January.
+\item Four measured trials per layout and window after warm-up.
+\end{itemize}
+\end{columns}
+\vspace{3.1mm}
+\begin{block}{Execution and measurements}
+One Apple M1 Pro host, one HDFS DataNode and two Spark executors with two cores each. Compare query time, input bytes and shuffle task metrics.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Benchmark results across four input sizes}
+\vspace{3.0mm}
+\centering
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Median time (s)} & \multicolumn{2}{c}{Shuffle write (MiB)}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Months & Accepted trips & Flat & By month & Flat & By month\\
+\midrule
+\BenchmarkRows
+\bottomrule
+\end{tabular}\par
+\vspace{3.0mm}
+\raggedright
+\begin{block}{Effect of the layout}
+\BenchmarkSentence\ All query result digests matched.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{How query costs change with input size}
+\vspace{2.5mm}
+\begin{center}\figureline{.50}{benchmark_scaling.pdf}\end{center}
+\vspace{-1.5mm}
+\begin{block}{Selective queries and full scans}
+\ScalingSentence\ Error bars show the interquartile range within each set of four runs.
+\end{block}
+\end{frame}
+
+\begin{frame}[t]{Conclusions and interpretation}
+\vspace{3.8mm}
+\begin{itemize}
+\item \textbf{Place and time.} JFK led pickup counts, and comparable zones can have distinct hourly profiles.
+\item \textbf{Data quality.} The audit explains every exclusion and reconciles counts by source month.
+\item \textbf{Processing.} Partition pruning reduced eligible input files for selective queries. The measured performance applies to one physical host.
+\item \textbf{Analytical extensions.} Temporal validation, exact-neighbor recovery, inbound volume and held-out destination rankings support four measured comparisons.
+\end{itemize}
+\vspace{1.5mm}
+\begin{block}{Interpretation}
+Results describe recorded yellow taxi trips. Operational dispatch would also require taxi availability, waiting times and unmet demand.
+\end{block}
+\end{frame}
+
+\end{document}

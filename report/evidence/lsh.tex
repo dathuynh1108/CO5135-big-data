@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Width & Tables & Pairs & Pair share & Recall@5 & Coverage@5\\
+\midrule
+0.25 & 2 & 114 & 4.3\% & 15.9\% & 19.2\%\\
+0.25 & 6 & 480 & 18.3\% & 39.7\% & 97.3\%\\
+0.50 & 2 & 231 & 8.8\% & 30.4\% & 72.6\%\\
+0.50 & 6 & 902 & 34.3\% & 66.3\% & 100.0\%\\
+1.00 & 2 & 418 & 15.9\% & 51.8\% & 86.3\%\\
+1.00 & 6 & 1,492 & 56.8\% & 88.8\% & 100.0\%\\
+\bottomrule
+\end{tabular}
+\caption{LSH results on the January--June profiles. Coverage is the share of zones with at least five candidates.}
+\label{tab:lsh}
+\end{table}
+
+With $w=1.00$ and 6 tables, recall was 88.77\% at 56.77\% of all pairs. This was the highest recall among the six measured settings. The comparison uses 2,628 possible unordered pairs and a single projection seed. At this catalog size, these counts characterize pruning rather than establishing a latency advantage.
